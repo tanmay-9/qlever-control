@@ -49,6 +49,7 @@ class LiveQueryRow:
     duration_ms: int
     sparql: str
     client_ip: str = ""
+    user_agent: str = ""
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class HistoricQueryRow:
     status: str
     sparql: str
     client_ip: str = ""
+    user_agent: str = ""
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,7 @@ class SparqlContent:
     status: str | None
     sparql_text: str
     client_ip: str = ""
+    user_agent: str = ""
 
 
 @dataclass(frozen=True)
@@ -111,6 +114,7 @@ class FilterState:
     statuses: frozenset[str] = frozenset()
     min_duration_s: int | None = None
     client_ip_substr: str | None = None
+    user_agent_substr: str | None = None
     sparql_substr: str | None = None
 
     def is_empty(self) -> bool:
@@ -119,13 +123,16 @@ class FilterState:
             not self.statuses
             and self.min_duration_s is None
             and self.client_ip_substr is None
+            and self.user_agent_substr is None
             and self.sparql_substr is None
         )
 
     def has_text_filter(self) -> bool:
         """Whether a filter needs the query text read from the log."""
         return (
-            self.client_ip_substr is not None or self.sparql_substr is not None
+            self.client_ip_substr is not None
+            or self.user_agent_substr is not None
+            or self.sparql_substr is not None
         )
 
 

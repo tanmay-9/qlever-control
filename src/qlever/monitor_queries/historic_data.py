@@ -24,6 +24,7 @@ from qlever.monitor_queries.log_reader import (
     pair_start_end_events,
     scan_range,
     slice_string_value,
+    slice_user_agent,
 )
 from qlever.monitor_queries.metrics import metrics_for_queries
 from qlever.monitor_queries.models import (
@@ -167,9 +168,9 @@ def materialize_rows(
     Called for the capped visible slice only. `duration_ms` is
     measured against `log_end_ms` for still-running queries, against
     the recorded `end_ms` for completed ones, and reported as
-    DURATION_UNKNOWN for crash orphans. The `qid`, `client_ip`, and
-    SPARQL text are left empty; `load_query_details_for_rows` fills
-    them.
+    DURATION_UNKNOWN for crash orphans. The `qid`, `client_ip`,
+    `user_agent`, and SPARQL text are left empty;
+    `load_query_details_for_rows` fills them.
     """
     return [
         HistoricQueryRow(
@@ -180,6 +181,7 @@ def materialize_rows(
             status=query.status,
             sparql="",
             client_ip="",
+            user_agent="",
         )
         for query in queries
     ]
@@ -263,8 +265,9 @@ def filter_by_text(
 ) -> list[LoggedQuery]:
     """Keep queries whose start-line text passes the text filters.
 
-    Both tests are case-insensitive substring checks. The client IP
-    test reads only the first HEAD_BYTES of the line. The SPARQL test
+    All tests are case-insensitive substring checks. The client IP
+    test reads only the first HEAD_BYTES of the line. The user agent
+    test reads up to the start of the query. The SPARQL test
     escapes the search text like the log itself and searches the raw
     line bytes, so no line is decoded; only non-ASCII search text
     falls back to decoding every line. Returns the same list when no
@@ -273,6 +276,7 @@ def filter_by_text(
     if not filters.has_text_filter():
         return queries
     ip_search = (filters.client_ip_substr or "").lower()
+    agent_search = (filters.user_agent_substr or "").lower()
     # An ASCII term matches case-insensitively; a term with any
     # non-ASCII char matches exactly, since bytes.lower() only folds
     # ASCII.
@@ -301,6 +305,10 @@ def filter_by_text(
                 client_ip = slice_string_value(head, CLIENT_IP_KEY) or ""
                 if ip_search not in client_ip.lower():
                     continue
+            if filters.user_agent_substr is not None:
+                user_agent = slice_user_agent(buf, offset)
+                if agent_search not in user_agent.lower():
+                    continue
             if filters.sparql_substr is not None:
                 line_end = buf.find(b"\n", offset)
                 if line_end == -1:
@@ -316,17 +324,17 @@ def filter_by_text(
 def load_query_details(
     log_path: Path,
     offsets: list[int],
-    query_details_cache: dict[int, tuple[str, str, str]],
+    query_details_cache: dict[int, tuple[str, str, str, str]],
 ) -> None:
     """Fill the details cache for any of the given start-line offsets.
 
-    The `qid`, `client_ip`, and SPARQL text live on each query's start
-    line, which `read_window` did not read. Only the start of the query
-    is read, since the table truncates it; the SparqlPane reads the full
-    text on demand. Offsets already cached are reused; the rest are read
-    in one pass, opening the file only when something is missing. The
-    cache is scoped to one window so a sort or mode change repaints from
-    memory.
+    The `qid`, `client_ip`, `user_agent`, and SPARQL text live on each
+    query's start line, which `read_window` did not read. Only the
+    start of the query is read, since the table truncates it; the
+    SparqlPane reads the full text on demand. Offsets already cached
+    are reused; the rest are read in one pass, opening the file only
+    when something is missing. The cache is scoped to one window so a
+    sort or mode change repaints from memory.
     """
     missing = [
         offset for offset in offsets if offset not in query_details_cache
@@ -344,7 +352,7 @@ def load_query_details(
 def load_query_details_for_rows(
     log_path: Path,
     rows: list[HistoricQueryRow],
-    query_details_cache: dict[int, tuple[str, str, str]],
+    query_details_cache: dict[int, tuple[str, str, str, str]],
 ) -> list[HistoricQueryRow]:
     """Fill the deferred start-line fields on the given rows.
 
@@ -359,8 +367,16 @@ def load_query_details_for_rows(
     )
     filled_rows = []
     for row in rows:
-        qid, client_ip, sparql = query_details_cache[row.start_line_offset]
+        qid, client_ip, user_agent, sparql = query_details_cache[
+            row.start_line_offset
+        ]
         filled_rows.append(
-            replace(row, qid=qid, client_ip=client_ip, sparql=sparql)
+            replace(
+                row,
+                qid=qid,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                sparql=sparql,
+            )
         )
     return filled_rows

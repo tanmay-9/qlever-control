@@ -13,6 +13,7 @@ EVENT_KEY = b'"event":"'
 QID_KEY = b'"qid":"'
 OP_TYPE_KEY = b'"type":"'
 CLIENT_IP_KEY = b'"client-ip":"'
+USER_AGENT_KEY = b'"user-agent":"'
 STATUS_KEY = b'"status":"'
 QUERY_KEY = b'"query":"'
 
@@ -444,19 +445,25 @@ def pair_start_end_events(
     return completed_queries, still_open
 
 
-def extract_qid_ip_query(line_bytes: bytes) -> tuple[str, str, str]:
-    """Return (qid, client_ip, query) from a start line, or ("", "", "").
+def extract_qid_ip_query(line_bytes: bytes) -> tuple[str, str, str, str]:
+    """Return (qid, client_ip, user_agent, query) from a start line.
 
-    All three fields come from one json.loads. The caller has already
-    validated this is a start line via parse_line, so qid and query are
-    guaranteed present strings. client-ip falls back to "" so log lines
-    written before the field existed still produce usable rows.
+    All four fields come from one json.loads, and all are "" if the
+    line is not valid JSON. The caller has already validated this is a
+    start line via parse_line, so qid and query are guaranteed present
+    strings. client-ip and user-agent fall back to "" so log lines
+    written before these fields existed still produce usable rows.
     """
     try:
         obj = json.loads(line_bytes)
     except (ValueError, TypeError):
-        return "", "", ""
-    return obj["qid"], obj.get("client-ip", ""), obj["query"]
+        return "", "", "", ""
+    return (
+        obj["qid"],
+        obj.get("client-ip", ""),
+        obj.get("user-agent", ""),
+        obj["query"],
+    )
 
 
 def line_query_contains(
@@ -494,22 +501,49 @@ def line_query_contains(
     return False
 
 
-def load_sparql_at(buf: LogBuffer, line_offset: int) -> tuple[str, str, str]:
-    """Return (qid, client_ip, sparql) for the start line at line_offset.
+def load_sparql_at(
+    buf: LogBuffer, line_offset: int
+) -> tuple[str, str, str, str]:
+    """Return (qid, client_ip, user_agent, sparql) for the start line at
+    line_offset.
 
     Used by callers that have only the offset, not the line bytes:
     find_active_queries on survivors (qid already known, ignored), and
-    Historic on displayed rows (needs all three for the SparqlPane).
+    Historic on the selected row (needs the full SPARQL for the pane).
     """
     end = buf.find(b"\n", line_offset)
     line = buf[line_offset:] if end == -1 else buf[line_offset:end]
     return extract_qid_ip_query(line)
 
 
+def slice_user_agent(buf: LogBuffer, line_offset: int) -> str:
+    """Return the user agent of the start line at line_offset, or "".
+
+    The value can hold escaped quotes, so it cannot end at the next
+    quote. The server writes it right before the query, so it ends at
+    the `",` before the query key instead.
+    """
+    query_key_at = buf.find(QUERY_KEY, line_offset)
+    if query_key_at == -1:
+        return ""
+    key_at = buf.find(USER_AGENT_KEY, line_offset, query_key_at)
+    if key_at == -1:
+        return ""
+    value = buf[key_at + len(USER_AGENT_KEY) : query_key_at - 2]
+    # Without a backslash there are no escapes, so the bytes are the
+    # text. This skips the slower json.loads for almost every line.
+    if b"\\" not in value:
+        return value.decode()
+    try:
+        return json.loads(b'"' + value + b'"')
+    except ValueError:
+        return ""
+
+
 def load_sparql_snippet_at(
     buf: LogBuffer, line_offset: int
-) -> tuple[str, str, str]:
-    """Read qid, client-ip, and the start of the query.
+) -> tuple[str, str, str, str]:
+    """Read qid, client-ip, user-agent, and the start of the query.
 
     The table only shows a short, truncated query, so reading a large
     one in full is wasted. This reads just the start of it instead.
@@ -517,10 +551,11 @@ def load_sparql_snippet_at(
     head = buf[line_offset : line_offset + HEAD_BYTES]
     qid = slice_string_value(head, QID_KEY) or ""
     client_ip = slice_string_value(head, CLIENT_IP_KEY) or ""
+    user_agent = slice_user_agent(buf, line_offset)
 
     key_at = buf.find(QUERY_KEY, line_offset)
     if key_at == -1:
-        return qid, client_ip, ""
+        return qid, client_ip, user_agent, ""
     value_start = key_at + len(QUERY_KEY)
     limit = value_start + SNIPPET_BYTES
     # Bounded so a large query is never scanned past the cap.
@@ -534,7 +569,7 @@ def load_sparql_snippet_at(
     # The cap can split an escape, so retry shorter until it decodes.
     while value:
         try:
-            return qid, client_ip, json.loads(b'"' + value + b'"')
+            return qid, client_ip, user_agent, json.loads(b'"' + value + b'"')
         except ValueError:
             value = value[:-1]
-    return qid, client_ip, ""
+    return qid, client_ip, user_agent, ""

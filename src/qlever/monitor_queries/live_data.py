@@ -121,6 +121,7 @@ class ActiveQuery:
     end_ms: int | None
     client_ip: str
     sparql: str
+    user_agent: str = ""
     op_type: str | None = None
     seen: bool = False
 
@@ -171,11 +172,14 @@ def find_active_queries(
         _, still_open = pair_start_end_events(events)
 
         for qid, (start_ms, start_line_offset, op_type) in still_open.items():
-            _, client_ip, sparql = load_sparql_at(buf, start_line_offset)
+            _, client_ip, user_agent, sparql = load_sparql_at(
+                buf, start_line_offset
+            )
             state.active[qid] = ActiveQuery(
                 start_ms=start_ms,
                 end_ms=None,
                 client_ip=client_ip,
+                user_agent=user_agent,
                 sparql=sparql,
                 op_type=op_type,
             )
@@ -296,6 +300,7 @@ class LiveLogReader:
             if not isinstance(sparql, str):
                 sparql = ""
             client_ip = obj.get("client-ip", "")
+            user_agent = obj.get("user-agent", "")
             op_type = obj.get("type")
             if not isinstance(op_type, str):
                 op_type = None
@@ -304,6 +309,7 @@ class LiveLogReader:
                     start_ms=ts_ms,
                     end_ms=None,
                     client_ip=client_ip,
+                    user_agent=user_agent,
                     sparql=sparql,
                     op_type=op_type,
                 )
@@ -364,6 +370,7 @@ def get_live_query_rows(state: LiveState, now_ms: int) -> list[LiveQueryRow]:
                     duration_ms=duration_ms,
                     sparql=entry.sparql,
                     client_ip=entry.client_ip,
+                    user_agent=entry.user_agent,
                 )
             )
     return rows

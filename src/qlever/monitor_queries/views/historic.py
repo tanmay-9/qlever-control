@@ -144,6 +144,9 @@ def filter_summary(filters: FilterState) -> str:
     if filters.client_ip_substr is not None:
         value = truncate(oneline(filters.client_ip_substr), CHIP_SUBSTR_LIMIT)
         chips.append(("client ip:", value))
+    if filters.user_agent_substr is not None:
+        value = truncate(oneline(filters.user_agent_substr), CHIP_SUBSTR_LIMIT)
+        chips.append(("user agent:", value))
     if filters.sparql_substr is not None:
         value = truncate(oneline(filters.sparql_substr), CHIP_SUBSTR_LIMIT)
         chips.append(("sparql:", value))
@@ -847,7 +850,7 @@ class HistoricScreen(Screen, inherit_bindings=False):
             sparql = (
                 row.sparql
                 if buf is None
-                else load_sparql_at(buf, row.start_line_offset)[2]
+                else load_sparql_at(buf, row.start_line_offset)[3]
             )
         detail = self.query_one(DetailSwitcher)
         detail.set_sparql(
@@ -857,6 +860,7 @@ class HistoricScreen(Screen, inherit_bindings=False):
                 status=row.status,
                 sparql_text=sparql,
                 client_ip=row.client_ip,
+                user_agent=row.user_agent,
             )
         )
         detail.show_sparql()

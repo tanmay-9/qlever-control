@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from rich.markup import escape
 from rich.style import Style
 from rich.syntax import Syntax
 from textual import work
@@ -99,6 +100,7 @@ class SparqlPane(Vertical):
             Static("", id="sparql-scroll-key", classes="scroll-key"),
             id="sparql-header",
         )
+        yield Static(id="sparql-agent")
         with SparqlScroll(id="sparql-scroll"):
             yield SparqlBody(id="sparql-body")
 
@@ -161,13 +163,16 @@ class SparqlPane(Vertical):
     def refresh_content(self, content: SparqlContent | None) -> None:
         """Push the current content into the header and body widgets."""
         header = self.query_one("#sparql-identity", Static)
+        agent = self.query_one("#sparql-agent", Static)
         body = self.query_one("#sparql-body", SparqlBody)
         if content is None:
             header.update(f"[dim]{SELECT_ROW_HINT}[/dim]")
+            agent.update("")
             body.code = None
             return
         client_name = self.client_name or content.client_ip
         header.update(format_header(content, client_name))
+        agent.update(f"[b]User agent:[/b] {escape(content.user_agent) or '-'}")
         body.code = self.displayed_text
 
     def on_resize(self) -> None:

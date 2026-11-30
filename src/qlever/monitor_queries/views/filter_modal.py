@@ -26,7 +26,8 @@ FILTER_STATUSES = (
 class FilterModal(ModalScreen[FilterState | None]):
     """Centered modal to filter the Historic table.
 
-    Filters by status, minimum duration, client IP, and SPARQL text.
+    Filters by status, minimum duration, client IP, user agent, and
+    SPARQL text.
 
     Opens pre-filled from the active filters and edits a draft. Enter
     or the Apply button applies the draft, Esc cancels unchanged, c
@@ -77,6 +78,12 @@ class FilterModal(ModalScreen[FilterState | None]):
                 placeholder="any",
                 id="filter-client-ip",
             )
+            yield Label("User agent contains", classes="filter-section")
+            yield Input(
+                value=self.filters.user_agent_substr or "",
+                placeholder="any",
+                id="filter-user-agent",
+            )
             yield Label("SPARQL contains", classes="filter-section")
             yield Input(
                 value=self.filters.sparql_substr or "",
@@ -99,12 +106,14 @@ class FilterModal(ModalScreen[FilterState | None]):
         duration = self.query_one("#filter-duration", Input).value.strip()
         min_duration_s = int(duration) if duration.isdigit() else None
         client_ip = self.query_one("#filter-client-ip", Input).value.strip()
+        user_agent = self.query_one("#filter-user-agent", Input).value.strip()
         sparql = self.query_one("#filter-sparql", Input).value.strip()
         self.dismiss(
             FilterState(
                 statuses=frozenset(selected),
                 min_duration_s=min_duration_s,
                 client_ip_substr=client_ip or None,
+                user_agent_substr=user_agent or None,
                 sparql_substr=sparql or None,
             )
         )
@@ -124,4 +133,5 @@ class FilterModal(ModalScreen[FilterState | None]):
         self.query_one(SelectionList).deselect_all()
         self.query_one("#filter-duration", Input).value = ""
         self.query_one("#filter-client-ip", Input).value = ""
+        self.query_one("#filter-user-agent", Input).value = ""
         self.query_one("#filter-sparql", Input).value = ""

@@ -13,6 +13,7 @@ from qlever.monitor_queries.util import (
 
 # Full text is read in the SparqlPane.
 SPARQL_WIDTH = 200
+USER_AGENT_WIDTH = 30
 
 
 class QueryTable(DataTable):
@@ -92,19 +93,21 @@ class LiveQueryTable(QueryTable):
             self.add_column("Started"),
             self.add_column("Duration", width=8),
             self.add_column("Client IP"),
+            self.add_column("User Agent"),
             self.add_column("SPARQL"),
         )
         self.fill_rows()
 
     def render_row(self, row: LiveQueryRow) -> tuple:
-        """Render one active query to its Started/Duration/Client IP/SPARQL
-        cells. Client IP and SPARQL are wrapped in `Text` so the table does
-        not parse their free-form text as Rich markup.
+        """Render one active query to its Started/Duration/Client IP/User
+        Agent/SPARQL cells. The free-form cells are wrapped in `Text` so
+        the table does not parse them as Rich markup.
         """
         return (
             format_clock(row.started_at_ms),
             Text(format_duration(row.duration_ms), justify="right"),
             Text(row.client_ip or "-"),
+            Text(truncate(oneline(row.user_agent), USER_AGENT_WIDTH) or "-"),
             Text(truncate(oneline(row.sparql), SPARQL_WIDTH)),
         )
 
@@ -172,19 +175,21 @@ class HistoricQueryTable(QueryTable):
         self.add_column("Duration", width=self.SORTABLE_COLUMN_WIDTH)
         self.add_column("Status", width=self.SORTABLE_COLUMN_WIDTH)
         self.add_column("Client IP")
+        self.add_column("User Agent")
         self.add_column("SPARQL")
         self.fill_rows()
 
     def render_row(self, row: HistoricQueryRow) -> tuple:
-        """Render one finished query to Started/Duration/Status/Client IP/SPARQL
-        cells. Client IP and SPARQL are wrapped in `Text` so the table does
-        not parse their free-form text as Rich markup.
+        """Render one finished query to Started/Duration/Status/Client
+        IP/User Agent/SPARQL cells. The free-form cells are wrapped in
+        `Text` so the table does not parse them as Rich markup.
         """
         return (
             format_clock(row.started_at_ms),
             Text(format_duration(row.duration_ms), justify="right"),
             row.status,
             Text(row.client_ip or "-"),
+            Text(truncate(oneline(row.user_agent), USER_AGENT_WIDTH) or "-"),
             Text(truncate(oneline(row.sparql), SPARQL_WIDTH)),
         )
 

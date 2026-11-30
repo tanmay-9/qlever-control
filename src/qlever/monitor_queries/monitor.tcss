@@ -415,12 +415,19 @@ SparqlPane {
 
 #sparql-header {
     height: 1;
-    margin-bottom: 1;
 }
 
 #sparql-identity {
     width: 1fr;
     height: 1;
+}
+
+/* A long user agent is cut off so the query keeps its rows. */
+#sparql-agent {
+    height: 1;
+    margin-bottom: 1;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
 /* The scroll hint is given the key-pill class only while the query

@@ -525,6 +525,7 @@ class LiveScreen(Screen, inherit_bindings=False):
                 status=None,
                 sparql_text=row.sparql,
                 client_ip=row.client_ip,
+                user_agent=row.user_agent,
             )
         )
         detail.show_sparql()
