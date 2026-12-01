@@ -67,7 +67,7 @@ class CompletedQuery(NamedTuple):
     """One start event paired with its matching end event.
 
     start_line_offset is the byte offset of the start line in the log,
-    kept so load_sparql_at can fetch the SPARQL text later. None when
+    kept so load_start_line_fields_at can fetch the SPARQL text later. None when
     the pair was built without scanning the file (the live tailer),
     since those completions feed metrics only and never need their
     SPARQL text re-read. `op_type` is carried over from the start
@@ -445,7 +445,7 @@ def pair_start_end_events(
     return completed_queries, still_open
 
 
-def extract_qid_ip_query(line_bytes: bytes) -> tuple[str, str, str, str]:
+def extract_start_line_fields(line_bytes: bytes) -> tuple[str, str, str, str]:
     """Return (qid, client_ip, user_agent, query) from a start line.
 
     All four fields come from one json.loads, and all are "" if the
@@ -501,7 +501,7 @@ def line_query_contains(
     return False
 
 
-def load_sparql_at(
+def load_start_line_fields_at(
     buf: LogBuffer, line_offset: int
 ) -> tuple[str, str, str, str]:
     """Return (qid, client_ip, user_agent, sparql) for the start line at
@@ -513,7 +513,7 @@ def load_sparql_at(
     """
     end = buf.find(b"\n", line_offset)
     line = buf[line_offset:] if end == -1 else buf[line_offset:end]
-    return extract_qid_ip_query(line)
+    return extract_start_line_fields(line)
 
 
 def slice_user_agent(buf: LogBuffer, line_offset: int) -> str:
@@ -540,7 +540,7 @@ def slice_user_agent(buf: LogBuffer, line_offset: int) -> str:
         return ""
 
 
-def load_sparql_snippet_at(
+def load_start_line_snippet_at(
     buf: LogBuffer, line_offset: int
 ) -> tuple[str, str, str, str]:
     """Read qid, client-ip, user-agent, and the start of the query.

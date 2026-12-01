@@ -27,7 +27,7 @@ from qlever.monitor_queries.historic_data import (
 )
 from qlever.monitor_queries.live_data import current_ms
 from qlever.monitor_queries.log_reader import (
-    load_sparql_at,
+    load_start_line_fields_at,
     open_log_buffer,
 )
 from qlever.monitor_queries.metrics import EMPTY_FIELDS
@@ -850,7 +850,7 @@ class HistoricScreen(Screen, inherit_bindings=False):
             sparql = (
                 row.sparql
                 if buf is None
-                else load_sparql_at(buf, row.start_line_offset)[3]
+                else load_start_line_fields_at(buf, row.start_line_offset)[3]
             )
         detail = self.query_one(DetailSwitcher)
         detail.set_sparql(

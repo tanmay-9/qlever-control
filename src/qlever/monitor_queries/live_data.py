@@ -18,7 +18,7 @@ from typing import BinaryIO
 
 from qlever.monitor_queries.log_reader import (
     CompletedQuery,
-    load_sparql_at,
+    load_start_line_fields_at,
     normalize_status,
     offset_for_ts,
     open_log_buffer,
@@ -172,7 +172,7 @@ def find_active_queries(
         _, still_open = pair_start_end_events(events)
 
         for qid, (start_ms, start_line_offset, op_type) in still_open.items():
-            _, client_ip, user_agent, sparql = load_sparql_at(
+            _, client_ip, user_agent, sparql = load_start_line_fields_at(
                 buf, start_line_offset
             )
             state.active[qid] = ActiveQuery(

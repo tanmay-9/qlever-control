@@ -18,7 +18,7 @@ from qlever.monitor_queries.log_reader import (
     HEAD_BYTES,
     CompletedQuery,
     line_query_contains,
-    load_sparql_snippet_at,
+    load_start_line_snippet_at,
     offset_for_ts,
     open_log_buffer,
     pair_start_end_events,
@@ -344,7 +344,7 @@ def load_query_details(
             if buf is None:
                 return
             for offset in missing:
-                query_details_cache[offset] = load_sparql_snippet_at(
+                query_details_cache[offset] = load_start_line_snippet_at(
                     buf, offset
                 )
 

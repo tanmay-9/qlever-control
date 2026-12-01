@@ -5,10 +5,10 @@ from qlever.monitor_queries.log_reader import (
     SNIPPET_BYTES,
     CompletedQuery,
     LogEvent,
-    extract_qid_ip_query,
+    extract_start_line_fields,
     line_query_contains,
-    load_sparql_at,
-    load_sparql_snippet_at,
+    load_start_line_fields_at,
+    load_start_line_snippet_at,
     log_has_operation_types,
     next_whole_line,
     offset_for_ts,
@@ -444,45 +444,48 @@ def test_pair_start_end_events_status_flows_through(status):
     assert completed[0].status == status
 
 
-def test_extract_qid_ip_query_returns_all_three_fields():
+def test_extract_start_line_fields_returns_all_fields():
     line = (
         b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
         b'"query":"SELECT * WHERE { ?s ?p ?o }"}\n'
     )
-    assert extract_qid_ip_query(line) == (
+    assert extract_start_line_fields(line) == (
         "q1",
         "1.2.3.4",
-        "SELECT * WHERE { ?s ?p ?o }",
-    )
-
-
-def test_extract_qid_ip_query_handles_escaped_quote_in_query():
-    line = (
-        b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
-        b'"query":"SELECT ?x WHERE { ?x ?p \\"a\\" }"}\n'
-    )
-    assert extract_qid_ip_query(line) == (
-        "q1",
-        "1.2.3.4",
-        'SELECT ?x WHERE { ?x ?p "a" }',
-    )
-
-
-def test_extract_qid_ip_query_missing_client_ip_falls_back_to_empty():
-    # Older log lines written before the client-ip field existed.
-    line = (
-        b'{"ts-ms":1,"event":"start","qid":"q1",'
-        b'"query":"SELECT * WHERE { ?s ?p ?o }"}\n'
-    )
-    assert extract_qid_ip_query(line) == (
-        "q1",
         "",
         "SELECT * WHERE { ?s ?p ?o }",
     )
 
 
-def test_extract_qid_ip_query_malformed_json_returns_empty():
-    assert extract_qid_ip_query(b"this is not json\n") == ("", "", "")
+def test_extract_start_line_fields_handles_escaped_quote_in_query():
+    line = (
+        b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
+        b'"query":"SELECT ?x WHERE { ?x ?p \\"a\\" }"}\n'
+    )
+    assert extract_start_line_fields(line) == (
+        "q1",
+        "1.2.3.4",
+        "",
+        'SELECT ?x WHERE { ?x ?p "a" }',
+    )
+
+
+def test_extract_start_line_fields_missing_client_ip_falls_back_to_empty():
+    # Older log lines written before the client-ip field existed.
+    line = (
+        b'{"ts-ms":1,"event":"start","qid":"q1",'
+        b'"query":"SELECT * WHERE { ?s ?p ?o }"}\n'
+    )
+    assert extract_start_line_fields(line) == (
+        "q1",
+        "",
+        "",
+        "SELECT * WHERE { ?s ?p ?o }",
+    )
+
+
+def test_extract_start_line_fields_malformed_json_returns_empty():
+    assert extract_start_line_fields(b"this is not json\n") == ("", "", "", "")
 
 
 def query_contains(query, raw_search, ignore_case=True):
@@ -548,48 +551,56 @@ def test_line_query_contains_line_without_query_key_is_false():
     assert not line_query_contains(line, 0, len(line) - 1, b"ok", True)
 
 
-def test_load_sparql_at_returns_qid_ip_and_query():
+def test_load_start_line_fields_at_returns_all_fields():
     buf = (
         b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
         b'"query":"SELECT * WHERE { ?s ?p ?o }"}\n'
     )
-    assert load_sparql_at(buf, 0) == (
+    assert load_start_line_fields_at(buf, 0) == (
         "q1",
         "1.2.3.4",
+        "",
         "SELECT * WHERE { ?s ?p ?o }",
     )
 
 
-def test_load_sparql_at_handles_escaped_quotes_and_backslashes():
+def test_load_start_line_fields_at_handles_escaped_quotes_and_backslashes():
     # The JSON value encodes a literal " and a literal \ in the query.
     buf = (
         b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
         b'"query":"SELECT ?x WHERE { ?x ?p \\"a\\\\b\\" }"}\n'
     )
-    assert load_sparql_at(buf, 0) == (
+    assert load_start_line_fields_at(buf, 0) == (
         "q1",
         "1.2.3.4",
+        "",
         'SELECT ?x WHERE { ?x ?p "a\\b" }',
     )
 
 
-def test_load_sparql_at_handles_unicode():
+def test_load_start_line_fields_at_handles_unicode():
     buf = (
         b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
         b'"query":"SELECT ?s WHERE { ?s ?p \xe2\x98\x83 }"}\n'
     )
-    assert load_sparql_at(buf, 0) == (
+    assert load_start_line_fields_at(buf, 0) == (
         "q1",
         "1.2.3.4",
+        "",
         "SELECT ?s WHERE { ?s ?p ☃ }",
     )
 
 
-def test_load_sparql_at_malformed_json_returns_empty():
-    assert load_sparql_at(b"this is not json\n", 0) == ("", "", "")
+def test_load_start_line_fields_at_malformed_json_returns_empty():
+    assert load_start_line_fields_at(b"this is not json\n", 0) == (
+        "",
+        "",
+        "",
+        "",
+    )
 
 
-def test_load_sparql_at_reads_the_line_at_the_given_offset():
+def test_load_start_line_fields_at_reads_the_line_at_the_given_offset():
     first = (
         b'{"ts-ms":1,"event":"start","qid":"q1","client-ip":"1.2.3.4",'
         b'"query":"FIRST"}\n'
@@ -598,9 +609,10 @@ def test_load_sparql_at_reads_the_line_at_the_given_offset():
         b'{"ts-ms":2,"event":"start","qid":"q2","client-ip":"5.6.7.8",'
         b'"query":"SECOND"}\n'
     )
-    assert load_sparql_at(first + second, len(first)) == (
+    assert load_start_line_fields_at(first + second, len(first)) == (
         "q2",
         "5.6.7.8",
+        "",
         "SECOND",
     )
 
@@ -613,59 +625,68 @@ def snippet_line(query: bytes) -> bytes:
     )
 
 
-def test_load_sparql_snippet_at_short_query_decodes_in_full():
-    assert load_sparql_snippet_at(
+def test_load_start_line_snippet_at_short_query_decodes_in_full():
+    assert load_start_line_snippet_at(
         snippet_line(b"SELECT * { ?s ?p ?o }"), 0
     ) == (
         "q1",
         "1.2.3.4",
+        "",
         "SELECT * { ?s ?p ?o }",
     )
 
 
-def test_load_sparql_snippet_at_handles_escapes():
+def test_load_start_line_snippet_at_handles_escapes():
     # Escaped quote, backslash, and newline in a short query.
     buf = snippet_line(b'a\\"b\\\\c\\nd')
-    assert load_sparql_snippet_at(buf, 0) == ("q1", "1.2.3.4", 'a"b\\c\nd')
+    assert load_start_line_snippet_at(buf, 0) == (
+        "q1",
+        "1.2.3.4",
+        "",
+        'a"b\\c\nd',
+    )
 
 
-def test_load_sparql_snippet_at_reads_at_the_given_offset():
+def test_load_start_line_snippet_at_reads_at_the_given_offset():
     first = snippet_line(b"FIRST")
     second = (
         b'{"ts-ms":2,"event":"start","qid":"q2","client-ip":"5.6.7.8",'
         b'"query":"SECOND"}\n'
     )
-    assert load_sparql_snippet_at(first + second, len(first)) == (
+    assert load_start_line_snippet_at(first + second, len(first)) == (
         "q2",
         "5.6.7.8",
+        "",
         "SECOND",
     )
 
 
-def test_load_sparql_snippet_at_caps_a_long_query():
+def test_load_start_line_snippet_at_caps_a_long_query():
     # A query far past the cap is read only up to SNIPPET_BYTES chars.
-    qid, client_ip, sparql = load_sparql_snippet_at(
+    qid, client_ip, user_agent, sparql = load_start_line_snippet_at(
         snippet_line(b"x" * (SNIPPET_BYTES * 4)), 0
     )
-    assert (qid, client_ip) == ("q1", "1.2.3.4")
+    assert (qid, client_ip, user_agent) == ("q1", "1.2.3.4", "")
     assert sparql == "x" * SNIPPET_BYTES
 
 
-def test_load_sparql_snippet_at_trims_an_escape_split_by_the_cap():
+def test_load_start_line_snippet_at_trims_an_escape_split_by_the_cap():
     # The cap lands on the backslash of a `\n` escape. The split escape
     # is dropped so the snippet still decodes, one char short of the cap.
     buf = snippet_line(b"a" * (SNIPPET_BYTES - 1) + b"\\n" + b"b" * 50)
-    assert load_sparql_snippet_at(buf, 0) == (
+    assert load_start_line_snippet_at(buf, 0) == (
         "q1",
         "1.2.3.4",
+        "",
         "a" * (SNIPPET_BYTES - 1),
     )
 
 
-def test_load_sparql_snippet_at_empty_query():
-    assert load_sparql_snippet_at(snippet_line(b""), 0) == (
+def test_load_start_line_snippet_at_empty_query():
+    assert load_start_line_snippet_at(snippet_line(b""), 0) == (
         "q1",
         "1.2.3.4",
+        "",
         "",
     )
 

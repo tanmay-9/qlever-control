@@ -409,12 +409,12 @@ def test_load_query_details_fills_text_from_offsets(write_log):
         ("q2", "SELECT b"),
     ]
     assert filled[0].client_ip == "x"
-    assert cache[0] == ("q1", "x", "SELECT a")
+    assert cache[0] == ("q1", "x", "", "SELECT a")
 
 
 def test_load_query_details_reuses_cache_without_reading(write_log):
     path = write_log(start_line(1_000_000, "q1", "SELECT a"))
-    cache = {0: ("cached-qid", "cached-ip", "CACHED")}
+    cache = {0: ("cached-qid", "cached-ip", "cached-agent", "CACHED")}
     [filled] = load_query_details_for_rows(path, [make_row(0)], cache)
     assert filled.qid == "cached-qid"
     assert filled.client_ip == "cached-ip"
