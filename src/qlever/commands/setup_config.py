@@ -98,6 +98,10 @@ class SetupConfigCommand(QleverCommand):
                     str(arg_value),
                     False,
                 )
+        # With the binaries from `qlever-bin` installed, no container is
+        # needed, unless the user chose a system.
+        if args.system is None and util.qlever_bin_installed():
+            updates.setdefault("runtime", {})["SYSTEM"] = ("native", False)
         # Written last, so that it wins over an explicit `--system`.
         if qlever_is_running_in_container:
             if args.system is not None and args.system != "native":

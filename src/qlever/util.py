@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import errno
 import glob
+import importlib.util
 import os
 import re
 import secrets
@@ -608,6 +609,30 @@ def binary_exists(binary: str, cmd_arg: str, args) -> bool:
         log.info("")
         log.info(f"The error message was: {e}")
         return False
+
+
+def qlever_bin_installed() -> bool:
+    """
+    Return True if the `qlever-bin` package with the binaries is installed.
+    This only looks the package up, without importing it, so it is cheap.
+    """
+    return importlib.util.find_spec("qlever_bin") is not None
+
+
+def resolve_binary(binary: str, system: str) -> str:
+    """
+    Return the binary to run. If it runs natively under its plain name and
+    the `qlever-bin` package is installed, this is the binary from that
+    package. Otherwise, it is the given binary.
+    """
+    # A path or any other name was chosen by the user, so keep it.
+    if system != "native" or binary not in ("qlever-index", "qlever-server"):
+        return binary
+    try:
+        import qlever_bin
+    except ImportError:
+        return binary
+    return qlever_bin.binary_path(binary)
 
 
 def is_server_alive(url: str) -> bool:

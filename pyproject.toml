@@ -25,6 +25,9 @@ dependencies = [ "psutil", "termcolor", "argcomplete", "pyyaml", "rdflib", "requ
 
 [project.optional-dependencies]
 plot = [ "matplotlib", "numpy" ]
+# The binaries of the same QLever release. Keep this version equal to the
+# version above.
+bin = [ "qlever-bin==0.6.0" ]
 dev = [ "ruff", "pre-commit", "pytest" ]
 
 [project.urls]

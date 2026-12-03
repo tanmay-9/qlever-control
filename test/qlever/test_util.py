@@ -1,4 +1,6 @@
 import argparse
+import sys
+import types
 
 import pytest
 
@@ -7,6 +9,7 @@ from qlever.util import (
     get_random_string,
     parse_timeout,
     positive_int,
+    resolve_binary,
     stop_systemd_unit,
     stop_tailing,
     systemd_linger_status,
@@ -410,3 +413,32 @@ def test_tail_log_file_stop_after(tmp_path):
     assert tail_proc.poll() is None
     stop_tailing(tail_proc)
     assert tail_proc.wait(timeout=10) != 0
+
+
+@pytest.fixture
+def fake_qlever_bin(monkeypatch):
+    # A stand-in for the installed `qlever-bin` package, so that the tests
+    # need no real binaries.
+    module = types.SimpleNamespace(binary_path=lambda name: f"/bundled/{name}")
+    monkeypatch.setitem(sys.modules, "qlever_bin", module)
+
+
+def test_resolve_binary_uses_the_bundled_binary(fake_qlever_bin):
+    assert resolve_binary("qlever-index", "native") == "/bundled/qlever-index"
+    assert (
+        resolve_binary("qlever-server", "native") == "/bundled/qlever-server"
+    )
+
+
+def test_resolve_binary_keeps_the_given_binary(fake_qlever_bin):
+    # In a container, the binaries come from the image.
+    assert resolve_binary("qlever-index", "docker") == "qlever-index"
+    # A path or another name was chosen by the user.
+    assert resolve_binary("/opt/qlever-index", "native") == "/opt/qlever-index"
+    assert resolve_binary("IndexBuilderMain", "native") == "IndexBuilderMain"
+
+
+def test_resolve_binary_without_qlever_bin(monkeypatch):
+    # With `None` in `sys.modules`, `import qlever_bin` fails.
+    monkeypatch.setitem(sys.modules, "qlever_bin", None)
+    assert resolve_binary("qlever-index", "native") == "qlever-index"

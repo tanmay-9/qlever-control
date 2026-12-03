@@ -16,6 +16,7 @@ from qlever import load_commands
 from qlever.command import QleverCommand
 from qlever.log import log, log_levels
 from qlever.qleverfile import Qleverfile
+from qlever.util import resolve_binary
 
 
 # Simple exception class for configuration errors (the class need not do
@@ -323,4 +324,10 @@ def parse_command_line() -> argparse.Namespace:
     args = parser.parse_args()
 
     post_parse_warnings(args, qleverfile_exists)
+
+    # Commands that do not run a binary, like `stop`, have no such argument.
+    if hasattr(args, "index_binary"):
+        args.index_binary = resolve_binary(args.index_binary, args.system)
+    if hasattr(args, "server_binary"):
+        args.server_binary = resolve_binary(args.server_binary, args.system)
     return args

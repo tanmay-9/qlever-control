@@ -9,7 +9,7 @@ from pathlib import Path
 
 from qlever.containerize import Containerize
 from qlever.log import log
-from qlever.util import parse_timeout, positive_int
+from qlever.util import parse_timeout, positive_int, qlever_bin_installed
 
 
 def bool_type(val: str) -> bool:
@@ -560,15 +560,23 @@ class Qleverfile:
             help="Enable the metrics endpoint at `/metrics` (only available with the access token)",
         )
 
+        # With the binaries from `qlever-bin` installed, the `qlever` script
+        # needs no container. The other engines of `qeval` are not affected.
+        default_system = (
+            "native"
+            if main_command_name == "qlever" and qlever_bin_installed()
+            else "docker"
+        )
         runtime_args["system"] = arg(
             "--system",
             type=str,
             choices=Containerize.supported_systems() + ["native"],
-            default="docker",
+            default=default_system,
             help=(
                 "Whether to run commands like `index` or `start` "
                 "natively or in a container, and if in a container, "
-                "which system to use"
+                "which system to use (the default is native if the "
+                "`qlever-bin` package is installed)"
             ),
         )
         runtime_args["image"] = arg(
