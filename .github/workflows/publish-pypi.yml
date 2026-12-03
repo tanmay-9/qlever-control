@@ -33,6 +33,23 @@ jobs:
               
           echo "✅ Version validation passed: $TAG_VERSION"
 
+      # `pip install qlever[bin]` must install the binaries of the same
+      # release, so they must already be on PyPI. Release `qlever` first.
+      - name: Verify that qlever-bin of the same version is on PyPI
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! grep -qF "\"qlever-bin==$VERSION\"" pyproject.toml; then
+            echo "❌ ERROR: The bin extra in pyproject.toml does not pin qlever-bin==$VERSION"
+            exit 1
+          fi
+          if ! curl -sf --retry 3 "https://pypi.org/pypi/qlever-bin/$VERSION/json" > /dev/null; then
+            echo "❌ ERROR: qlever-bin $VERSION is not on PyPI yet."
+            echo "  Wait until the release of the same tag in the qlever repository"
+            echo "  has published it, then rerun this workflow."
+            exit 1
+          fi
+          echo "✅ qlever-bin $VERSION is on PyPI"
+
 
       - uses: actions/setup-python@v6
         with:
